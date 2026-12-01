@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>VisionControl • ESP32 & Visão Computacional</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-app: #09090b;
+      --bg-card: #121215;
+      --bg-elevated: #18181c;
+      --border-subtle: #27272a;
+      --border-strong: #3f3f46;
+      --text-primary: #fafafa;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --accent-green: #10b981;
+      --accent-green-glow: rgba(16, 185, 129, 0.25);
+      --accent-red: #ef4444;
+      --accent-red-glow: rgba(239, 68, 68, 0.25);
+      --accent-blue: #3b82f6;
+      --accent-amber: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-app);
+      background-image: radial-gradient(circle at 50% 0%, #181822 0%, var(--bg-app) 65%);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .topbar {
+      width: 100%;
+      max-width: 1040px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 16px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border-subtle);
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #10b981);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3);
+      flex-shrink: 0;
+    }
+
+    .brand-icon svg {
+      width: 20px;
+      height: 20px;
+      color: #fff;
+    }
+
+    .brand h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand span {
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: block;
+    }
+
+    .status-badges {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+
+    .btn-ble {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      background: #1d4ed8;
+      border: 1px solid #3b82f6;
+      color: #fff;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-ble:hover {
+      background: #2563eb;
+    }
+
+    .btn-ble.connected {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: #34d399;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-amber);
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+
+    .dot.ready {
+      background: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+    }
+
+    .dot.error {
+      background: var(--accent-red);
+      box-shadow: 0 0 8px var(--accent-red);
+    }
+
+    .workspace {
+      width: 100%;
+      max-width: 1040px;
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .camera-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5);
+    }
+
+    .viewport-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .scanner-overlay {
+      position: absolute;
+      inset: 12px;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-pill {
+      background: rgba(9, 9, 11, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #e4e4e7;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-pill.active {
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+    }
+
+    .camera-footer {
+      margin-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .camera-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tags-info {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .tags-info strong {
+      color: var(--text-primary);
+    }
+
+    .btn-sync {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-sync:hover {
+      background: #27272a;
+      border-color: #52525b;
+    }
+
+    .btn-sync:active {
+      transform: scale(0.97);
+    }
+
+    .btn-sync.spinning svg {
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .panel-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.4);
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+    }
+
+    .empty-detection {
+      text-align: center;
+      padding: 24px 16px;
+      border: 1px dashed var(--border-strong);
+      border-radius: 12px;
+      background: rgba(24, 24, 28, 0.4);
+    }
+
+    .empty-detection svg {
+      width: 30px;
+      height: 30px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .empty-detection p {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .empty-detection span {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    #boxControle {
+      display: none;
+      background: var(--bg-elevated);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 12px;
+      padding: 16px;
+      animation: slideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .detected-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .detected-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent-green);
+    }
+
+    .detected-points {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--text-secondary);
+      background: var(--bg-card);
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .detected-name {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+      word-break: break-word;
+    }
+
+    .detected-pin {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: #60a5fa;
+      margin-bottom: 14px;
+    }
+
+    .detected-pin.unassigned {
+      color: var(--accent-amber);
+    }
+
+    .btn-toggle {
+      width: 100%;
+      padding: 16px 20px;
+      font-size: 16px;
+      font-weight: 700;
+      font-family: inherit;
+      letter-spacing: 0.04em;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-toggle:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn-toggle:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      background: #27272a;
+    }
+
+    .btn-toggle.desligado {
+      background: linear-gradient(135deg, #dc2626, #b91c1c);
+      box-shadow: 0 8px 20px -4px var(--accent-red-glow);
+    }
+
+    .btn-toggle.ligado {
+      background: linear-gradient(135deg, #10b981, #059669);
+      box-shadow: 0 8px 20px -4px var(--accent-green-glow);
+    }
+
+    /* Lista de vínculo Imagem <-> Pino ESP32 */
+    .states-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .item-estado {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      font-size: 13px;
+      gap: 10px;
+    }
+
+    .item-estado.is-current {
+      border-color: var(--accent-green);
+      background: #1b2220;
+    }
+
+    .item-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .item-thumb {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid var(--border-strong);
+      background: #000;
+      flex-shrink: 0;
+    }
+
+    .item-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .item-name {
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .state-pill {
+      display: inline-block;
+      width: fit-content;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      letter-spacing: 0.04em;
+    }
+
+    .state-pill.on {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .state-pill.off {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    .pin-select {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      outline: none;
+      flex-shrink: 0;
+    }
+
+    .pin-select:focus {
+      border-color: var(--accent-blue);
+    }
+
+    .empty-list-msg {
+      font-size: 13px;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 12px 0;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
+          <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+          <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
+          <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+      </div>
+      <div>
+        <h1>VisionControl</h1>
+        <span>ESP32 BLE • Vínculo de Imagens & Pinos</span>
+      </div>
+    </div>
+
+    <div class="status-badges">
+      <button id="btnConectarESP" class="btn-ble">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/>
+        </svg>
+        <span id="txtESP">Conectar ESP32</span>
+      </button>
+      <div class="badge">
+        <span id="dotOpenCV" class="dot"></span>
+        <span id="statusOpenCV">OpenCV...</span>
+      </div>
+      <div class="badge">
+        <span id="dotDrive" class="dot"></span>
+        <span id="statusDrive">Drive...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    
+    <section class="camera-card">
+      <div class="viewport-wrapper">
+        <video id="videoInput" autoplay playsinline muted></video>
+        <canvas id="canvasOutput" width="480" height="360" style="display:none;"></canvas>
+        
+        <div class="scanner-overlay">
+          <div class="hud-top">
+            <div id="hudStatus" class="hud-pill">● SCANNING</div>
+            <div id="hudMatches" class="hud-pill">0 PTS</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="camera-footer">
+        <div id="listaTags" class="tags-info">Nenhuma tag carregada</div>
+        <div class="camera-actions">
+          <button id="btnTrocarCamera" class="btn-sync">Trocar Câmera</button>
+          <button id="btnAtualizar" class="btn-sync">Sincronizar Drive</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side-panel">
+      
+      <div class="panel-card">
+        <div class="panel-header">
+          <span class="panel-title">Controle em Tempo Real</span>
+        </div>
+
+        <div id="emptyDetection" class="empty-detection">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <p id="statusDeteccao">Aponte a câmera para um objeto</p>
+          <span>Vincule o pino de cada imagem na lista abaixo</span>
+        </div>
+
+        <div id="boxControle">
+          <div class="detected-meta">
+            <span class="detected-label">● Objeto Identificado</span>
+            <span id="badgePontos" class="detected-points">0 pts</span>
+          </div>
+          <div id="tituloObjeto" class="detected-name">Nome do Objeto</div>
+          <div id="pinoObjeto" class="detected-pin">Saída: Pino D13</div>
+          <button id="btnLigaDesliga" class="btn-toggle desligado">DESLIGADO</button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-header">
+          <span class="panel-title">Vincular Imagem ao Pino ESP32</span>
+          <span id="contadorObjetos" style="font-size: 12px; color: var(--text-muted);">0 itens</span>
+        </div>
+        <div id="listaEstados" class="states-list">
+          <div class="empty-list-msg">Aguardando sincronização com o Google Drive...</div>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <script async src="https://docs.opencv.org/4.8.0/opencv.js" onload="onOpenCvReady();"></script>
+
+  <script>
+    const URL_APPS_SCRIPT = "https://script.google.com/macros/s/AKfycbyswumJbA_fx_l2NTJgBCjgdx88MAmMI891nuErStXYdVQANQqJ0_2-MMcCYb06LSKELw/exec";
+
+    const BLE_SERVICE_UUID = "4fafc201-1fb5-459e-8fcc-c5c9c331914b";
+    const BLE_CHAR_UUID    = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
+
+    let bleDevice = null;
+    let bleCharacteristic = null;
+
+    let cvPronto = false;
+    let orb, bf;
+    let bancoDeTags = []; // { nome, des, thumb }
+    
+    let estadosTags = {};
+    // Carrega vínculos salvos anteriormente: { "NomeImagem": "1" (D13), "2" (D12) ou "0" (Nenhum) }
+    let pinosTags = JSON.parse(localStorage.getItem("visioncontrol_pinos") || "{}");
+
+    let objetoAtual = null;
+    let framesPerdidos = 0;
+
+    let usandoCameraTraseira = true;
+    let streamAtual = null;
+    let loopIniciado = false;
+
+    const MIN_MATCHES = 18;
+    const TOLERANCIA_FRAMES = 10;
+
+    const video = document.getElementById('videoInput');
+    const canvas = document.getElementById('canvasOutput');
+    const ctx = canvas.getContext('2d');
+    
+    const boxControle = document.getElementById('boxControle');
+    const emptyDetection = document.getElementById('emptyDetection');
+    const btnLigaDesliga = document.getElementById('btnLigaDesliga');
+    const statusDeteccao = document.getElementById('statusDeteccao');
+    const tituloObjeto = document.getElementById('tituloObjeto');
+    const pinoObjeto = document.getElementById('pinoObjeto');
+    const badgePontos = document.getElementById('badgePontos');
+    const hudStatus = document.getElementById('hudStatus');
+    const hudMatches = document.getElementById('hudMatches');
+    const btnAtualizar = document.getElementById('btnAtualizar');
+    const btnTrocarCamera = document.getElementById('btnTrocarCamera');
+    const btnConectarESP = document.getElementById('btnConectarESP');
+    const txtESP = document.getElementById('txtESP');
+
+    btnConectarESP.addEventListener('click', async () => {
+      if (!navigator.bluetooth) {
+        alert("Seu navegador não suporta Web Bluetooth. Use o Google Chrome no Android ou PC.");
+        return;
+      }
+
+      try {
+        txtESP.textContent = "Procurando...";
+        bleDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ name: "VisionControl_ESP32" }],
+          optionalServices: [BLE_SERVICE_UUID]
+        });
+
+        bleDevice.addEventListener('gattserverdisconnected', () => {
+          bleCharacteristic = null;
+          btnConectarESP.classList.remove('connected');
+          txtESP.textContent = "Reconectar ESP32";
+        });
+
+        const server = await bleDevice.gatt.connect();
+        const service = await server.getPrimaryService(BLE_SERVICE_UUID);
+        bleCharacteristic = await service.getCharacteristic(BLE_CHAR_UUID);
+
+        btnConectarESP.classList.add('connected');
+        txtESP.textContent = "ESP32 Conectado";
+      } catch (err) {
+        console.error(err);
+        txtESP.textContent = "Conectar ESP32";
+      }
+    });
+
+    async function enviarComandoESP32(canal, ligado) {
+      if (!bleCharacteristic || canal === "0") return;
+      const comando = `${canal}:${ligado ? 1 : 0}`;
+      try {
+        const encoder = new TextEncoder();
+        await bleCharacteristic.writeValue(encoder.encode(comando));
+      } catch (err) {
+        console.error("Erro ao enviar comando BLE:", err);
+      }
+    }
+
+    btnLigaDesliga.addEventListener('click', async () => {
+      if (!objetoAtual) return;
+      const canal = pinosTags[objetoAtual] || "0";
+      if (canal === "0") return;
+
+      const novoEstado = !estadosTags[objetoAtual];
+      estadosTags[objetoAtual] = novoEstado;
+
+      await enviarComandoESP32(canal, novoEstado);
+
+      atualizarVisualBotao(objetoAtual);
+      atualizarPainelResumo();
+    });
+
+    btnTrocarCamera.addEventListener('click', () => {
+      usandoCameraTraseira = !usandoCameraTraseira;
+      iniciarCamera();
+    });
+
+    // Chamado quando o usuário escolhe o pino no <select> da lista
+    window.alterarPinoObjeto = function(nomeObjeto, novoCanal) {
+      pinosTags[nomeObjeto] = novoCanal;
+      localStorage.setItem("visioncontrol_pinos", JSON.stringify(pinosTags));
+
+      if (objetoAtual === nomeObjeto) {
+        atualizarVisualBotao(nomeObjeto);
+      }
+    };
+
+    function descricaoPino(canal) {
+      if (canal === "1") return "Saída: LED 1 (Pino D13)";
+      if (canal === "2") return "Saída: LED 2 (Pino D12)";
+      return "Nenhum pino vinculado — selecione na lista abaixo";
+    }
+
+    function atualizarVisualBotao(nomeObjeto) {
+      const estaLigado = !!estadosTags[nomeObjeto];
+      const canal = pinosTags[nomeObjeto] || "0";
+
+      pinoObjeto.textContent = descricaoPino(canal);
+
+      if (canal === "0") {
+        pinoObjeto.classList.add("unassigned");
+        btnLigaDesliga.disabled = true;
+        btnLigaDesliga.textContent = "SELECIONE UM PINO ABAIXO";
+        btnLigaDesliga.className = "btn-toggle";
+      } else {
+        pinoObjeto.classList.remove("unassigned");
+        btnLigaDesliga.disabled = false;
+        btnLigaDesliga.textContent = estaLigado ? "LIGADO" : "DESLIGADO";
+        btnLigaDesliga.className = estaLigado ? "btn-toggle ligado" : "btn-toggle desligado";
+      }
+    }
+
+    function atualizarPainelResumo() {
+      const lista = document.getElementById('listaEstados');
+      const contador = document.getElementById('contadorObjetos');
+
+      contador.textContent = `${bancoDeTags.length} ${bancoDeTags.length === 1 ? 'item' : 'itens'}`;
+
+      if (bancoDeTags.length === 0) {
+        lista.innerHTML = `<div class="empty-list-msg">Nenhuma tag encontrada na pasta do Drive.</div>`;
+        return;
+      }
+
+      lista.innerHTML = bancoDeTags.map(tag => {
+        const nome = tag.nome;
+        const ligado = !!estadosTags[nome];
+        const canalAtual = pinosTags[nome] || "0";
+        const emFoco = nome === objetoAtual ? 'is-current' : '';
+        const classePill = ligado ? 'on' : 'off';
+        const texto = ligado ? 'LIGADO' : 'DESLIGADO';
+
+        // Escapa aspas simples no nome para o evento onchange
+        const nomeSeguro = nome.replace(/'/g, "\\'");
+
+        return `<div class="item-estado ${emFoco}">
+                  <div class="item-left">
+                    <img src="${tag.thumb}" alt="${nome}" class="item-thumb" />
+                    <div class="item-info">
+                      <span class="item-name" title="${nome}">${nome}</span>
+                      <span class="state-pill ${classePill}">${texto}</span>
+                    </div>
+                  </div>
+                  <select class="pin-select" onchange="alterarPinoObjeto('${nomeSeguro}', this.value)">
+                    <option value="0" ${canalAtual === "0" ? "selected" : ""}>Sem pino</option>
+                    <option value="1" ${canalAtual === "1" ? "selected" : ""}>Pino D13</option>
+                    <option value="2" ${canalAtual === "2" ? "selected" : ""}>Pino D12</option>
+                  </select>
+                </div>`;
+      }).join("");
+    }
+
+    btnAtualizar.addEventListener('click', () => {
+      if (cvPronto) buscarTagsDoDrive();
+    });
+
+    function onOpenCvReady() {
+      cv['onRuntimeInitialized'] = () => {
+        cvPronto = true;
+        document.getElementById('statusOpenCV').textContent = "OpenCV Pronto";
+        document.getElementById('dotOpenCV').classList.add('ready');
+        orb = new cv.ORB(800);
+        bf = new cv.BFMatcher(cv.NORM_HAMMING, true);
+        iniciarCamera();
+        buscarTagsDoDrive();
+      };
+    }
+
+    async function iniciarCamera() {
+      if (streamAtual) {
+        streamAtual.getTracks().forEach(track => track.stop());
+      }
+
+      const modo = usandoCameraTraseira ? "environment" : "user";
+
+      try {
+        streamAtual = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: modo } },
+          audio: false
+        });
+      } catch (e) {
+        try {
+          streamAtual = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        } catch (err) {
+          alert("Erro ao acessar a câmera: " + err.message);
+          return;
+        }
+      }
+
+      video.srcObject = streamAtual;
+      video.onloadedmetadata = () => {
+        video.play();
+        if (!loopIniciado) {
+          loopIniciado = true;
+          requestAnimationFrame(processarFrame);
+        }
+      };
+    }
+
+    async function buscarTagsDoDrive() {
+      btnAtualizar.classList.add('spinning');
+      const statusDrive = document.getElementById('statusDrive');
+      const dotDrive = document.getElementById('dotDrive');
+
+      dotDrive.className = 'dot';
+      statusDrive.textContent = "Sincronizando...";
+
+      bancoDeTags.forEach(t => t.des.delete());
+      bancoDeTags = [];
+
+      try {
+        const resposta = await fetch(URL_APPS_SCRIPT, { redirect: "follow" });
+        const texto = await resposta.text();
+        const arquivos = JSON.parse(texto);
+
+        for (const item of arquivos) {
+          await processarImagemBase64(item.nome, item.imagem);
+        }
+
+        if (bancoDeTags.length > 0) {
+          dotDrive.classList.add('ready');
+          statusDrive.textContent = `${bancoDeTags.length} tags`;
+          document.getElementById('listaTags').innerHTML = 
+            `Ativas: <strong>${bancoDeTags.map(t => t.nome).join(", ")}</strong>`;
+          atualizarPainelResumo();
+        } else {
+          statusDrive.textContent = "Pasta vazia";
+          document.getElementById('listaTags').textContent = "Nenhuma imagem encontrada.";
+          atualizarPainelResumo();
+        }
+      } catch (erro) {
+        console.error(erro);
+        dotDrive.classList.add('error');
+        statusDrive.textContent = "Erro Drive";
+      } finally {
+        btnAtualizar.classList.remove('spinning');
+      }
+    }
+
+    function processarImagemBase64(nome, base64Src) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.src = base64Src;
+        img.onload = () => {
+          const escala = Math.min(1, 400 / img.width);
+          const tempCanvas = document.createElement('canvas');
+          tempCanvas.width = img.width * escala;
+          tempCanvas.height = img.height * escala;
+          tempCanvas.getContext('2d').drawImage(img, 0, 0, tempCanvas.width, tempCanvas.height);
+
+          let src = cv.imread(tempCanvas);
+          let gray = new cv.Mat();
+          let mask = new cv.Mat();
+          cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+
+          let kp = new cv.KeyPointVector();
+          let des = new cv.Mat();
+          orb.detectAndCompute(gray, mask, kp, des);
+
+          if (!des.empty()) {
+            bancoDeTags.push({ nome, des, thumb: base64Src });
+            if (estadosTags[nome] === undefined) {
+              estadosTags[nome] = false;
+            }
+            if (pinosTags[nome] === undefined) {
+              pinosTags[nome] = "0";
+            }
+          }
+
+          src.delete();
+          gray.delete();
+          mask.delete();
+          kp.delete();
+          resolve();
+        };
+        img.onerror = () => resolve();
+      });
+    }
+
+    function processarFrame() {
+      if (video.readyState >= video.HAVE_CURRENT_DATA) {
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      }
+
+      if (cvPronto && bancoDeTags.length > 0 && video.readyState >= video.HAVE_CURRENT_DATA) {
+        let frame = cv.imread(canvas);
+        let grayFrame = new cv.Mat();
+        let maskFrame = new cv.Mat();
+        cv.cvtColor(frame, grayFrame, cv.COLOR_RGBA2GRAY);
+
+        let kpFrame = new cv.KeyPointVector();
+        let desFrame = new cv.Mat();
+        orb.detectAndCompute(grayFrame, maskFrame, kpFrame, desFrame);
+
+        let melhorObjeto = null;
+        let maxMatches = 0;
+
+        if (!desFrame.empty()) {
+          for (const tag of bancoDeTags) {
+            let matches = new cv.DMatchVector();
+            bf.match(tag.des, desFrame, matches);
+
+            let bons = 0;
+            for (let i = 0; i < matches.size(); i++) {
+              if (matches.get(i).distance < 52) bons++;
+            }
+            matches.delete();
+
+            if (bons > maxMatches) {
+              maxMatches = bons;
+              melhorObjeto = tag.nome;
+            }
+          }
+        }
+
+        hudMatches.textContent = `${maxMatches} PTS`;
+
+        if (maxMatches >= MIN_MATCHES) {
+          framesPerdidos = 0;
+          const mudouObjeto = objetoAtual !== melhorObjeto;
+          objetoAtual = melhorObjeto;
+
+          emptyDetection.style.display = "none";
+          boxControle.style.display = "block";
+          tituloObjeto.textContent = melhorObjeto;
+          badgePontos.textContent = `${maxMatches} pts`;
+          
+          hudStatus.textContent = `● MATCH: ${melhorObjeto.toUpperCase()}`;
+          hudStatus.classList.add('active');
+
+          atualizarVisualBotao(melhorObjeto);
+          if (mudouObjeto) atualizarPainelResumo();
+        } else {
+          framesPerdidos++;
+          if (framesPerdidos > TOLERANCIA_FRAMES && objetoAtual !== null) {
+            objetoAtual = null;
+            boxControle.style.display = "none";
+            emptyDetection.style.display = "block";
+            statusDeteccao.textContent = "Aponte a câmera para um objeto";
+            
+            hudStatus.textContent = "● SCANNING";
+            hudStatus.classList.remove('active');
+            atualizarPainelResumo();
+          }
+        }
+
+        frame.delete();
+        grayFrame.delete();
+        maskFrame.delete();
+        kpFrame.delete();
+        desFrame.delete();
+      }
+
+      requestAnimationFrame(processarFrame);
+    }
+  </script>
+</body>
+</html>
